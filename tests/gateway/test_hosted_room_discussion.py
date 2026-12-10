@@ -826,3 +826,18 @@ def test_malformed_log_and_task_reconstruction_fail_closed(
             malformed,
             local_profiles=LOCAL_PROFILES,
         )
+
+
+def test_validate_roster_does_not_grant_hermes_alias_when_hermes_profile_exists_via_generator():
+    """A one-shot local_profiles iterator must not exhaust before checking for a real hermes profile."""
+    roster = discussion.validate_roster(
+        [
+            {"member_id": "m-default", "profile": "default", "handle": "spark", "display_name": "Spark"},
+            {"member_id": "m-hermes", "profile": "hermes", "handle": "hermes"},
+            {"member_id": "m-research", "profile": "research", "handle": "research"},
+        ],
+        local_profiles=(p for p in ("default", "hermes", "research")),
+    )
+    by_id = {m.member_id: m for m in roster}
+    assert by_id["m-default"].aliases == ("default",)
+    assert by_id["m-hermes"].aliases == ("hermes",)

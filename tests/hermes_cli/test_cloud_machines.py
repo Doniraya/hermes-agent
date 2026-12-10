@@ -267,6 +267,28 @@ def test_signing_out_restores_an_auto_applied_machine_name(gateway, portal, monk
     assert next(c for c in store.read_registry()["connections"] if c["id"] == "local")["label"] == "This device"
 
 
+def test_reading_saved_connections_detaches_rows_and_restores_local_label_after_sign_out(gateway, portal, monkeypatch):
+    """Signing out after an earlier sync and reading /api/gateway-connections detaches auto rows and resets local."""
+    from hermes_cli import gateway_connections as store
+
+    (http, home), (server, _url) = gateway, portal
+    monkeypatch.setenv("HERMES_DASHBOARD_OAUTH_CLIENT_ID", "agent:m1")
+    server.listings[INSTALL] = (200, {"org": TEAM_A, "agents": [
+        _machine("m1", "https://one.example.test", name="Spark"),
+        _machine("m2", "https://two.example.test", name="Relay"),
+    ]})
+    _refresh(http)
+    assert {r["cloudMachineId"] for r in _rows(home).values()} == {"m2"}
+    assert next(c for c in store.read_registry()["connections"] if c["id"] == "local")["label"] == "Spark"
+
+    _install_login(home, None)
+    server.seen.clear()
+    listed = http.get("/api/gateway-connections").json()
+    assert [row["id"] for row in listed["connections"]] == ["local"]
+    assert listed["connections"][0]["label"] == "This device"
+    assert server.seen == []
+
+
 def test_this_machine_is_flagged_self_never_saved_and_its_auto_row_removed(gateway, portal, monkeypatch):
     (http, home), (server, _url) = gateway, portal
     server.listings[INSTALL] = (200, {"org": TEAM_A, "agents": [

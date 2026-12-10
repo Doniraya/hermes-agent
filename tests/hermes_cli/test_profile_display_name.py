@@ -196,3 +196,40 @@ def test_api_default_profile_reads_the_cloud_machine_name_without_writing_profil
     rows = _get_api_profiles(profile_env, monkeypatch)
     default = next(row for row in rows if row["name"] == "default")
     assert default["display_name"] == "Home"
+
+    # URL-shaped local labels never leak as a machine display name.
+    (profile_env / "profile.yaml").unlink()
+    (profile_env / "gateway-connections.json").write_text(json.dumps({
+        "version": 2, "primary": "local", "lastUsed": "local", "launchMode": "primary",
+        "connections": [{"id": "local", "kind": "local", "label": "https://spark.example.test"}],
+    }), encoding="utf-8")
+    rows = _get_api_profiles(profile_env, monkeypatch)
+    default = next(row for row in rows if row["name"] == "default")
+    assert not default.get("display_name")
+
+
+def test_rpc_profiles_list_matches_rest_machine_display_name(profile_env):
+    """profiles.list RPC synthesizes the same local machine display_name as GET /api/profiles."""
+    import json
+
+    from tui_gateway import server as srv
+
+    (profile_env / "gateway-connections.json").write_text(json.dumps({
+        "version": 2, "primary": "local", "lastUsed": "local", "launchMode": "primary",
+        "connections": [{"id": "local", "kind": "local", "label": "Spark"}],
+    }), encoding="utf-8")
+
+    resp = srv._methods["profiles.list"](1, {"include_sessions": False})
+    default = next(row for row in resp["result"]["profiles"] if row["name"] == "default")
+    assert default["display_name"] == "Spark"
+    assert not (profile_env / "profile.yaml").exists()
+
+    (profile_env / "profile.yaml").write_text("ui_meta:\n  hermes-bots:\n    title: CustomBot\n", encoding="utf-8")
+    resp = srv._methods["profiles.list"](2, {"include_sessions": False})
+    default = next(row for row in resp["result"]["profiles"] if row["name"] == "default")
+    assert default["display_name"] == ""
+
+    write_profile_meta(profile_env, display_name="Home")
+    resp = srv._methods["profiles.list"](3, {"include_sessions": False})
+    default = next(row for row in resp["result"]["profiles"] if row["name"] == "default")
+    assert default["display_name"] == "Home"

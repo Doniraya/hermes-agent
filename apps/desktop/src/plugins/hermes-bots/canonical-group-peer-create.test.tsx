@@ -17,6 +17,7 @@ import { renderGatewayRooms } from './gateway-group-rooms-test-harness'
 import { $groupChats, $groupChatWorkspace, updateGroupChat } from './group-chat'
 import type * as GroupChatParts from './group-chat-parts'
 import { GroupChatWorkspace } from './group-chat-view'
+import { durableGroupChatMembers } from './group-membership'
 import { scriptedStorage } from './group-test-utils'
 import { translateBots } from './i18n-test-helper'
 import { setPluginCtx } from './shared'
@@ -226,6 +227,50 @@ it('refuses a roster whose Bots would share a handle or id even after naming the
     .toEqual({ problem: 'duplicateMember' })
   const seated = canonicalGroupRoster(route, [{ name: 'alpha', connectionId: 'local' }, { ...mac, title: 'Reviewer' }], pin)
   expect('roster' in seated && seated.roster[1]).toMatchObject({ member_id: 'hermes', handle: 'hermes', display_name: 'Reviewer · Mac Mini' })
+})
+
+it('disambiguates colliding local friendly or machine handles instead of refusing group creation', () => {
+  const onSpark = durableGroupChatMembers([
+    { name: 'default', connectionId: 'local', connectionLabel: 'Spark' },
+    { name: 'spark', connectionId: 'local', connectionLabel: 'Spark' }
+  ])
+  const sparkRoster = canonicalGroupRoster(route, onSpark)
+  expect('roster' in sparkRoster && sparkRoster.roster.map(m => [m.profile, m.handle])).toEqual([
+    ['default', 'hermes'],
+    ['spark', 'spark']
+  ])
+
+  // Non-colliding default on Spark keeps its machine handle.
+  const noCollision = canonicalGroupRoster(
+    route,
+    durableGroupChatMembers([
+      { name: 'default', connectionId: 'local', connectionLabel: 'Spark' },
+      { name: 'research', connectionId: 'local', connectionLabel: 'Spark' }
+    ])
+  )
+  expect('roster' in noCollision && noCollision.roster.map(m => [m.profile, m.handle])).toEqual([
+    ['default', 'spark'],
+    ['research', 'research']
+  ])
+
+  // Two renamed local bots sharing a friendly title fall back to their profile handles.
+  const sameTitle = canonicalGroupRoster(
+    route,
+    durableGroupChatMembers([
+      { name: 'coder', title: 'Helper', connectionId: 'local' },
+      { name: 'writer', title: 'Helper', connectionId: 'local' }
+    ])
+  )
+  expect('roster' in sameTitle && sameTitle.roster.map(m => [m.profile, m.handle])).toEqual([
+    ['coder', 'coder'],
+    ['writer', 'writer']
+  ])
+})
+
+it('does not repeat the machine name in peer display_name when the peer already carries it', () => {
+  const sparkPeer = { name: 'default', display_name: 'Spark', handle: 'spark', connectionId: 'spark', connectionLabel: 'Spark', remoteSource: true }
+  const seated = canonicalGroupRoster(route, [{ name: 'alpha', connectionId: 'local' }, sparkPeer], pin)
+  expect('roster' in seated && seated.roster[1]).toMatchObject({ handle: 'spark', display_name: 'Spark' })
 })
 
 it('gives Bots from distinct connections distinct handles, whatever script their connections are named in', () => {
