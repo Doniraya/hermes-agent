@@ -323,6 +323,47 @@ def test_detach_account_resets_local_label_written_by_reconcile_under_lock(gatew
     assert accounts.self_label("acct-1") is None
 
 
+def test_sign_out_during_inflight_relist_prevents_resurrection_via_list_if_stale(gateway, portal, monkeypatch):
+    """Signing out while a relist is in flight clears _install_logins so the late answer lands nothing."""
+    import threading
+
+    from hermes_cli import gateway_connections as store
+    from hermes_cli.cloud_agents import machines, portal as cloud_portal, state
+
+    (http, home), (server, _url) = gateway, portal
+    monkeypatch.setenv("HERMES_DASHBOARD_OAUTH_CLIENT_ID", "agent:m1")
+    server.listings[INSTALL] = (200, {"org": TEAM_A, "agents": [
+        _machine("m1", "https://one.example.test", name="Spark"),
+        _machine("m2", "https://two.example.test", name="Relay"),
+    ]})
+    _refresh(http)
+    assert {r["cloudMachineId"] for r in _rows(home).values()} == {"m2"}
+
+    entered = threading.Event()
+    release = threading.Event()
+    real_discover = cloud_portal.discover
+
+    def blocked_discover(session):
+        entered.set()
+        release.wait(5.0)
+        return real_discover(session)
+
+    monkeypatch.setattr(cloud_portal, "discover", blocked_discover)
+    machines.list_in_background()
+    assert entered.wait(5.0)
+
+    # Sign out while discover() is still blocked; /api/gateway-connections runs list_if_stale().
+    _install_login(home, None)
+    listed = http.get("/api/gateway-connections").json()
+    assert [row["id"] for row in listed["connections"]] == ["local"]
+    assert listed["connections"][0]["label"] == "This device"
+
+    # Unblock the late discover() answer and wait for the background relist to finish.
+    release.set()
+    state.store.wait_relists(5.0)
+    assert _rows(home) == {}
+    assert next(c for c in store.read_registry()["connections"] if c["id"] == "local")["label"] == "This device"
+
 def test_this_machine_is_flagged_self_never_saved_and_its_auto_row_removed(gateway, portal, monkeypatch):
     (http, home), (server, _url) = gateway, portal
     server.listings[INSTALL] = (200, {"org": TEAM_A, "agents": [

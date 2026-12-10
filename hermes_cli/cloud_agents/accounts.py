@@ -222,6 +222,13 @@ def settle_install(install: Optional[Account]) -> Optional[str]:
     if install is not None and install.id == account_key(install.user_id, _UNKNOWN_ORG):
         return None
     home, now = str(get_hermes_home()), install.id if install else None
+    if install is None:
+        # Clear the live login marker before any early return so an in-flight relist fails is_held()
+        # instead of resurrecting signed-out rows or self-labels once its portal call returns.
+        with _logins_lock:
+            _install_logins[home] = None
+        with _auth._RESOLVE_TOKEN_CACHE_LOCK:
+            _auth._RESOLVE_TOKEN_CACHE.pop(hermes_home_key(), None)
     if _installs().get(home) == now:
         return None
     path = store_path()

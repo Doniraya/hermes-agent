@@ -239,7 +239,7 @@ function rosterEntry(
     if (localRivals.length && base.toLowerCase() !== profile.toLowerCase()) {
       const hermesTaken =
         Boolean(member.hermesHandleTaken) ||
-        members.some(other => other !== member && isLocal(other) && baseHandle(other).toLowerCase() === 'hermes')
+        members.some(other => other !== member && baseHandle(other).toLowerCase() === 'hermes')
       handle = profile.toLowerCase() === 'default' && !hermesTaken ? 'hermes' : profile
     }
 

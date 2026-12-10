@@ -267,6 +267,25 @@ it('disambiguates colliding local friendly or machine handles instead of refusin
   ])
 })
 
+it('avoids colliding with a peer hermes handle when disambiguating a local default collision', () => {
+  const mixedRoster = canonicalGroupRoster(
+    route,
+    [
+      ...durableGroupChatMembers([
+        { name: 'default', connectionId: 'local', connectionLabel: 'Spark' },
+        { name: 'spark', connectionId: 'local', connectionLabel: 'Spark' }
+      ]),
+      peer('box', 'box.example.com')
+    ],
+    pin
+  )
+  expect('roster' in mixedRoster && mixedRoster.roster.map(m => [m.profile, m.handle])).toEqual([
+    ['default', 'default'],
+    ['spark', 'spark'],
+    ['default', 'hermes']
+  ])
+})
+
 it('does not repeat the machine name in peer display_name when the peer already carries it', () => {
   const sparkPeer = { name: 'default', display_name: 'Spark', handle: 'spark', connectionId: 'spark', connectionLabel: 'Spark', remoteSource: true }
   const seated = canonicalGroupRoster(route, [{ name: 'alpha', connectionId: 'local' }, sparkPeer], pin)
