@@ -7,12 +7,15 @@ export const DEFAULT_AGENT_NAME = 'Hermes'
 const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i
 const IPV4 = /^\d{1,3}(?:\.\d{1,3}){3}$/
 const HOST_PORT = /^[^\s/:]+:\d{1,5}$/
+const USER_HOST = /^[^\s]+@[^\s]+$/
+const DOTTED_HOST = /^[^\s]+\.[^\s]+$/
 const IPV6 = /^[0-9a-f:]+(?:%[0-9a-z._-]+)?$/i
 
 /**
  * Whether a machine label is a real name a person can read as an agent name, rather than the
- * generic local title or a raw address (IP, localhost, host:port). Such a name lets the machine's
- * untitled `default` agent read as "Spark" instead of "Hermes"; `"This device"` never does.
+ * generic local title or a raw address / host-derived label (IP, localhost, host:port, dotted
+ * hostname, user@host). Such a name lets the machine's untitled `default` agent read as "Spark"
+ * instead of "Hermes"; `"This device"` and host-derived labels never do.
  */
 export function isMachineDisplayName(label: null | string | undefined): boolean {
   const name = (label ?? '').trim()
@@ -33,7 +36,7 @@ export function isMachineDisplayName(label: null | string | undefined): boolean 
     return false
   }
 
-  if (SCHEME.test(name) || IPV4.test(name) || HOST_PORT.test(name)) {
+  if (SCHEME.test(name) || IPV4.test(name) || HOST_PORT.test(name) || USER_HOST.test(name) || DOTTED_HOST.test(name)) {
     return false
   }
 
@@ -60,4 +63,48 @@ export function qualifiedAgentLabel(label: string, machineName?: null | string, 
   const machine = (machineName ?? '').trim()
 
   return !machine || label === machine ? label : `${label}${separator}${machine}`
+}
+
+interface MachineNameConnection {
+  host?: null | string
+  id: string
+  label?: null | string
+  url?: null | string
+}
+
+interface MachineNameSource {
+  connectionId: string
+  label?: null | string
+}
+
+/** Resolve a connection's displayable machine label, returning undefined when the label merely
+ *  echoes the connection's host/URL address or browser origin host. */
+export function connectionMachineName({
+  browserHost,
+  connectionId,
+  connections,
+  fallbackLabel,
+  isActiveConnection,
+  sources
+}: {
+  browserHost?: string
+  connectionId: null | string
+  connections?: readonly MachineNameConnection[]
+  fallbackLabel?: string
+  isActiveConnection: boolean
+  sources?: readonly MachineNameSource[]
+}): string | undefined {
+  const registered = connections?.find(connection => connection.id === connectionId)
+  const label = registered?.label ?? sources?.find(source => source.connectionId === connectionId)?.label ?? fallbackLabel
+
+  if (!label) {
+    return undefined
+  }
+
+  const parsed = registered?.url && URL.canParse(registered.url) ? new URL(registered.url) : null
+  const addresses = [parsed?.host, parsed?.hostname, registered?.host, isActiveConnection ? browserHost : ''].filter(
+    (value): value is string => Boolean(value)
+  )
+
+  return addresses.includes(label) ? undefined : label
 }

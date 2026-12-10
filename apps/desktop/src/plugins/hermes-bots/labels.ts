@@ -14,11 +14,13 @@ import type { BotMeta, RosterRow } from './types'
 const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i
 const IPV4 = /^\d{1,3}(?:\.\d{1,3}){3}$/
 const HOST_PORT = /^[^\s/:]+:\d{1,5}$/
+const USER_HOST = /^[^\s]+@[^\s]+$/
+const DOTTED_HOST = /^[^\s]+\.[^\s]+$/
 const IPV6 = /^[0-9a-f:]+(?:%[0-9a-z._-]+)?$/i
 
 /** Whether *label* is the name of a machine, not its generic title ("This device") or a raw
- *  address. Kept in the plugin (the plugin fence forbids `@/…` imports); the core's
- *  `@/lib/machine-label` is its twin for every non-plugin surface. */
+ *  address / host-derived label. Kept in the plugin (the plugin fence forbids `@/…` imports);
+ *  the core's `@/lib/machine-label` is its twin for every non-plugin surface. */
 export function isMachineDisplayName(label: null | string | undefined): boolean {
   const name = (label ?? '').trim()
 
@@ -38,10 +40,9 @@ export function isMachineDisplayName(label: null | string | undefined): boolean 
     return false
   }
 
-  if (SCHEME.test(name) || IPV4.test(name) || HOST_PORT.test(name)) {
+  if (SCHEME.test(name) || IPV4.test(name) || HOST_PORT.test(name) || USER_HOST.test(name) || DOTTED_HOST.test(name)) {
     return false
   }
-
   if (name.startsWith('[') && name.includes(']')) {
     return false
   }

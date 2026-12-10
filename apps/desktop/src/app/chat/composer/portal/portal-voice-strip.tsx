@@ -7,6 +7,7 @@ import { Codicon } from '@/components/ui/codicon'
 import { Tip } from '@/components/ui/tooltip'
 import type { DesktopAgentRoster } from '@/global'
 import { useI18n } from '@/i18n'
+import { connectionMachineName } from '@/lib/machine-label'
 import { isBrowserHostedDesktop } from '@/lib/platform'
 import { cn } from '@/lib/utils'
 import { $botMeta, type BotMetaSnapshot } from '@/plugins/hermes-bots/data'
@@ -93,21 +94,14 @@ export function useAgentName(profile?: null | string, connectionId?: null | stri
   const key = (profile || activeProfile || 'default').trim() || 'default'
   const owner = (connectionId ?? '').trim() || null
   const activeConnection = activeConnectionId ?? (owner === 'local' ? 'local' : null)
-  const machineName = (candidate: null | string) => {
-    const registered = registry?.connections.find(connection => connection.id === candidate)
-    const label = registered?.label ?? roster?.sources.find(source => source.connectionId === candidate)?.label
-
-    if (!label) {
-      return undefined
-    }
-
-    const address =
-      registered?.url && URL.canParse(registered.url)
-        ? new URL(registered.url).host
-        : registered?.host || (candidate === activeConnectionId && isBrowserHostedDesktop() ? window.location.host : '')
-
-    return label === address ? undefined : label
-  }
+  const machineName = (candidate: null | string) =>
+    connectionMachineName({
+      browserHost: isBrowserHostedDesktop() ? window.location.host : '',
+      connectionId: candidate,
+      connections: registry?.connections,
+      isActiveConnection: candidate === activeConnectionId,
+      sources: roster?.sources
+    })
 
   return owner && owner !== activeConnection
     ? remoteAgentName(owner, key, metaByName, roster, machineName(owner))

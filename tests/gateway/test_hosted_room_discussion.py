@@ -841,3 +841,33 @@ def test_validate_roster_does_not_grant_hermes_alias_when_hermes_profile_exists_
     by_id = {m.member_id: m for m in roster}
     assert by_id["m-default"].aliases == ("default",)
     assert by_id["m-hermes"].aliases == ("hermes",)
+
+
+def test_peer_default_does_not_claim_local_hermes_or_default_aliases():
+    """In a multi-machine room, only the local default bot gets @hermes/@default aliases."""
+    roster = discussion.validate_roster(
+        [
+            {"member_id": "m-local", "profile": "default", "handle": "spark", "display_name": "Spark"},
+            {
+                "member_id": "m-peer",
+                "profile": "default",
+                "handle": "laptop",
+                "display_name": "Laptop",
+                "target": {
+                    "kind": "peer",
+                    "peer_id": "install:1234567890abcdef1234567890abcdef",
+                    "installation_id": "install:1234567890abcdef1234567890abcdef",
+                    "profile": "default",
+                    "capability_digest": "a" * 64,
+                },
+            },
+            {"member_id": "m-research", "profile": "research", "handle": "research"},
+        ],
+        local_profiles=("default", "research"),
+    )
+    by_id = {m.member_id: m for m in roster}
+    assert by_id["m-local"].aliases == ("default", "hermes")
+    assert by_id["m-peer"].aliases == ()
+    assert [m.handle for m in discussion.resolve_mentions(("@hermes summarize the deploy",), roster)] == ["spark"]
+    assert [m.handle for m in discussion.resolve_mentions(("@default summarize",), roster)] == ["spark"]
+    assert [m.handle for m in discussion.resolve_mentions(("@hermes summarize",), roster, default_all=False)] == ["spark"]

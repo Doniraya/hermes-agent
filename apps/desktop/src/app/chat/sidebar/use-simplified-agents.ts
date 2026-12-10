@@ -5,6 +5,7 @@ import { $apiRequestScope } from '@/api/client'
 import type { DesktopConnectionKind } from '@/global'
 import type { SessionInfo } from '@/hermes'
 import { useI18n } from '@/i18n'
+import { connectionMachineName } from '@/lib/machine-label'
 import { isBrowserHostedDesktop } from '@/lib/platform'
 import { $botMeta, type BotMetaSnapshot } from '@/plugins/hermes-bots/data'
 import { agentSidebarKey, type AgentSidebarOwner } from '@/store/agent-sidebar-preferences'
@@ -175,21 +176,15 @@ export function useSimplifiedAgents(sessions: SessionInfo[]) {
     const agents = new Map<string, SimplifiedAgent>()
     // The machine's own name only, without the localized generic title the label fallback shows:
     // an untitled default agent must read as Hermes on a machine with no real name yet.
-    const machineName = (connectionId: null | string, rosterLabel?: string) => {
-      const registered = registry?.connections.find(connection => connection.id === connectionId)
-      const label = registered?.label ?? roster?.sources.find(source => source.connectionId === connectionId)?.label ?? rosterLabel
-
-      if (!label) {
-        return undefined
-      }
-
-      const address =
-        registered?.url && URL.canParse(registered.url)
-          ? new URL(registered.url).host
-          : registered?.host || (connectionId === owner && isBrowserHostedDesktop() ? window.location.host : '')
-
-      return label === address ? undefined : label
-    }
+    const machineName = (connectionId: null | string, rosterLabel?: string) =>
+      connectionMachineName({
+        browserHost: isBrowserHostedDesktop() ? window.location.host : '',
+        connectionId,
+        connections: registry?.connections,
+        fallbackLabel: rosterLabel,
+        isActiveConnection: connectionId === owner,
+        sources: roster?.sources
+      })
 
     for (const agent of roster?.agents ?? []) {
       if (pinnedConnectionId && agent.connectionId !== pinnedConnectionId) {

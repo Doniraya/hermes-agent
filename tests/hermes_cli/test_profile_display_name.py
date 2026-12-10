@@ -197,15 +197,16 @@ def test_api_default_profile_reads_the_cloud_machine_name_without_writing_profil
     default = next(row for row in rows if row["name"] == "default")
     assert default["display_name"] == "Home"
 
-    # URL-shaped local labels never leak as a machine display name.
+    # URL, dotted-hostname, and user@host local labels never leak as a machine display name.
     (profile_env / "profile.yaml").unlink()
-    (profile_env / "gateway-connections.json").write_text(json.dumps({
-        "version": 2, "primary": "local", "lastUsed": "local", "launchMode": "primary",
-        "connections": [{"id": "local", "kind": "local", "label": "https://spark.example.test"}],
-    }), encoding="utf-8")
-    rows = _get_api_profiles(profile_env, monkeypatch)
-    default = next(row for row in rows if row["name"] == "default")
-    assert not default.get("display_name")
+    for bad_label in ("https://spark.example.test", "box.example.com", "spark.tailnet-1234.ts.net", "teknium@vps"):
+        (profile_env / "gateway-connections.json").write_text(json.dumps({
+            "version": 2, "primary": "local", "lastUsed": "local", "launchMode": "primary",
+            "connections": [{"id": "local", "kind": "local", "label": bad_label}],
+        }), encoding="utf-8")
+        rows = _get_api_profiles(profile_env, monkeypatch)
+        default = next(row for row in rows if row["name"] == "default")
+        assert not default.get("display_name"), f"expected empty display_name for {bad_label!r}"
 
 
 def test_rpc_profiles_list_matches_rest_machine_display_name(profile_env):

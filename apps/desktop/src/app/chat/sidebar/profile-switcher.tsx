@@ -113,6 +113,7 @@ import {
   countRestAgents,
   type FleetAgent,
   fleetAgentLabel,
+  fleetAgentName,
   type FleetGroup,
   fleetRouteKey
 } from './fleet-rail'
@@ -1089,7 +1090,9 @@ function RestDropdownItem({
 }) {
   const { t } = useI18n()
   const p = t.profiles
-  const label = p.fleet.onGateway(agent.profile, gatewayLabel)
+  const namedAgent = gatewayLabel ? { ...agent, connectionLabel: gatewayLabel } : agent
+  const name = fleetAgentName(namedAgent)
+  const label = fleetAgentLabel(namedAgent)
   const summary = useProfileStatus(agent.profile, agent.connectionId)
   const statusText = summary ? profileStatusLabel(p, summary) : null
 
@@ -1105,9 +1108,9 @@ function RestDropdownItem({
             aria-hidden="true"
             color={resolveProfileColor(agent.profile, colors)}
             isDefault={agent.isDefault}
-            name={agent.profile}
+            name={name}
           />
-          <span className="truncate">{agent.profile}</span>
+          <span className="truncate">{name}</span>
           {summary && <ProfileStatusDot summary={summary} />}
         </span>
       </DropdownMenuItem>

@@ -470,7 +470,13 @@ def local_machine_display_name(root: Optional[Path] = None) -> str:
     label = str((local or {}).get("label") or "").strip()
     if not label or label.casefold() in _MACHINE_GENERIC_LABELS:
         return ""
-    if re.match(r"^[a-z][a-z0-9+.-]*://", label, re.IGNORECASE) or re.fullmatch(r"\d{1,3}(?:\.\d{1,3}){3}", label) or re.fullmatch(r"[^\s/:]+:\d{1,5}", label):
+    if (
+        re.match(r"^[a-z][a-z0-9+.-]*://", label, re.IGNORECASE)
+        or re.fullmatch(r"\d{1,3}(?:\.\d{1,3}){3}", label)
+        or re.fullmatch(r"[^\s/:]+:\d{1,5}", label)
+        or re.fullmatch(r"[^\s]+@[^\s]+", label)
+        or re.fullmatch(r"[^\s]+\.[^\s]+", label)
+    ):
         return ""
     if label.startswith("[") and "]" in label:
         return ""
