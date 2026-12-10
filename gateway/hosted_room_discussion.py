@@ -332,7 +332,7 @@ def validate_roster(value: Any, *, local_profiles: Iterable[str]) -> tuple[Discu
                 raise DiscussionValidationError(message)
             seen.add(key)
         aliases: set[str] = set()
-        if member.target.get("kind") == "local":
+        if isinstance(member.target, Mapping) and member.target.get("kind") == "local":
             aliases.add(member.profile.casefold())
             if member.profile.casefold() == "default" and "hermes" not in {p.casefold() for p in known_profiles}:
                 aliases.add("hermes")
